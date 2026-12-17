@@ -1,9 +1,16 @@
+# Runs in the first terminal of a new workspace: onCreate once, onStart at every start.
 onCreate:
-  - sudo apt-get update -y
-  - sudo apt install -y php-intl php-mbstring php-xml php-curl
+  - |
+        # CodeIgniter needs PHP's intl extension.
+        php -m | grep -qx intl || { sudo apt-get update -qq && sudo apt-get install -y -qq php-intl; }
+  - composer install --no-interaction
 
 onStart:
   - |
-        WS_DOMAIN=`cat /home/ubuntu/runcode/ws-url-domain.txt`
-        printf "\nGO TO THIS URL TO VIEW PAGE \033[4;34m https://8080-${WS_DOMAIN}\033[0;30m\n\n"
-        ./spark serve
+        # Shows the address once the app answers.
+        URL="https://8000-$(cat ~/runcode/ws-url-domain.txt)"
+        (until curl -s -o /dev/null http://127.0.0.1:8000; do kill -0 $$ 2> /dev/null || exit; sleep 1; done
+         printf "\n\033[1mYour app is ready:\033[0m \033[4;34m$URL\033[0m\n\n") > /dev/tty 2>&1 &
+        # The address CodeIgniter puts in its links. Port 8080 is the editor's.
+        export app_baseURL="$URL/" CI_ENVIRONMENT=development
+        php spark serve --host 127.0.0.1 --port 8000
